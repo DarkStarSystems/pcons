@@ -20,7 +20,7 @@ workflows:
         - 'jcbhmr/setup-wasmtime@v2.0.4'
         - 'pypa/gh-action-pypi-publish@v1.14.3'
         - 'sigstore/gh-action-sigstore-python@v3.5.0'
-        - 'softprops/action-gh-release@v3.0.4'
+        - 'softprops/action-gh-release@v3.0.5'
     '.github/workflows/verify-lockfile.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -101,8 +101,8 @@ dependencies:
         commit: 'sha1-3d0d9888cb7fd7b750713d6e236d1fcb99157228'
         owner_id: 2242
         repo_id: 204253808
-    'softprops/action-gh-release@v3.0.4':
-        ref: 'v3.0.4'
-        commit: 'sha1-8a0cd651e5b2365bd640854a3fa5dfc70e4875f3'
+    'softprops/action-gh-release@v3.0.5':
+        ref: 'v3.0.5'
+        commit: 'sha1-88b783939ccdbabad21b9a37510aed7fad5f2e60'
         owner_id: 2242
         repo_id: 204253808
