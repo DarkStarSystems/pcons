@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `env.cxx.set_standard()` replaces the standard already set, as
+  `set_exceptions()` does. An environment cloned from one set to C++17 and
+  then set to C++20 used to compile with both `-std=c++17` and `-std=c++20`
+  (MSVC warned D9025 on every compile).
+
 ## [0.34.0] - 2026-12-01
 
 ### Added

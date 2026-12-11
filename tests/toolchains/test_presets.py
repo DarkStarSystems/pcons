@@ -374,6 +374,26 @@ class TestCxxStandard:
         env.cxx.set_standard("c++20")
         assert env.cxx.flags.count("-std=c++20") == 1
 
+    def test_cloned_env_standard_replaces(self, tmp_path, gcc_toolchain):
+        from pcons import Project
+
+        project = Project("std", root_dir=tmp_path, build_dir="build")
+        base = project.Environment(toolchain=gcc_toolchain)
+        base.cxx.set_standard("c++17")
+        env = base.clone()
+        env.cxx.set_standard("c++20")
+        assert [f for f in env.cxx.flags if f.startswith("-std=")] == ["-std=c++20"]
+        assert [f for f in base.cxx.flags if f.startswith("-std=")] == ["-std=c++17"]
+
+    def test_msvc_style_standard_replaces(self, tmp_path, clang_cl_toolchain):
+        from pcons import Project
+
+        project = Project("std", root_dir=tmp_path, build_dir="build")
+        env = project.Environment(toolchain=clang_cl_toolchain)
+        env.cxx.set_standard("c++17")
+        env.cxx.set_standard("c++20")
+        assert [f for f in env.cxx.flags if f.startswith("/std:")] == ["/std:c++20"]
+
     def test_accepts_int_str_and_prefixed(self, test_project):  # noqa: F811
         for value in (20, "20", "c++20"):
             env = _make_unix_env()

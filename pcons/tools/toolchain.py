@@ -126,6 +126,10 @@ def _parse_cxx_standard(standard: int | str) -> int:
     return n
 
 
+#: The exclusive group of the C++ standard presets: one replaces another.
+CXX_STANDARD_GROUP = "cxx_standard"
+
+
 def _cxx_set_standard(env: Environment, standard: int | str) -> None:
     """``env.cxx.set_standard(...)`` — select the C++ language standard."""
     env._apply_setting("cxx.standard", _parse_cxx_standard(standard))
@@ -1375,6 +1379,7 @@ class BaseToolchain:
 
     def make_cxx_standard_preset(self, standard: int) -> Preset | None:
         """Build a C++-standard Preset, or None if this toolchain has no C++.
+        One standard replaces another.
 
         The flag spelling is toolchain-specific (``-std=c++20`` vs
         ``/std:c++20``); subclasses provide it via ``_cxx_standard_flag``.
@@ -1386,6 +1391,7 @@ class BaseToolchain:
             name=f"c++{standard}",
             category="language",
             contributions=(ToolContribution("cxx", flags=(flag,)),),
+            exclusive_group=CXX_STANDARD_GROUP,
         )
 
     def _cxx_standard_flag(self, standard: int) -> str | None:

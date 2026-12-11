@@ -1879,8 +1879,9 @@ app_profile = project.Program("app_profile", profile_env)
   need names, and different `build_prefix` settings, before they can hold
   targets with the same name
 - Environments don't share state - there's no "base" environment that accumulates
-- You can clone at any point and re-tune the clone: `set_variant()` (and other
-  exclusive presets) *replace* the previous setting, so
+- You can clone at any point and re-tune the clone: `set_variant()`,
+  `env.cxx.set_standard()` (and other exclusive presets) *replace* the previous
+  setting, so
   `debug_env = release_env.clone(); debug_env.set_variant("debug")` works
 - If you see duplicate flags, check if you're accidentally adding flags multiple times in your script or use `pcons explain`
 
