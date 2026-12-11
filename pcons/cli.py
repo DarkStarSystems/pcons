@@ -665,7 +665,10 @@ def run_script(
     cache = _open_cache(build_dir)
     current_source = str(script_path.parent.absolute())
     recorded_source = cache.get("source_dir")
-    if isinstance(recorded_source, str) and recorded_source != current_source:
+    # Compared as paths: Windows ignores case, so E:\src and e:\src are one.
+    if isinstance(recorded_source, str) and Path(recorded_source) != Path(
+        current_source
+    ):
         if _build_dir_left_to_environment():
             # An exported PCONS_BUILD_DIR follows the user into every
             # directory. Here it points at another project's build, and
