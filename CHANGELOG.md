@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `set_exceptions()` does. An environment cloned from one set to C++17 and
   then set to C++20 used to compile with both `-std=c++17` and `-std=c++20`
   (MSVC warned D9025 on every compile).
+- `pcons test` on Windows starts each test far faster: it resumes the
+  suspended test process with one call instead of finding its thread in a
+  snapshot of every thread on the system, which took tens of milliseconds
+  per test and much longer with many tests starting at once (5-10 s per
+  test at `-j32` on a 32-core machine).
 
 ## [0.34.0] - 2026-12-01
 

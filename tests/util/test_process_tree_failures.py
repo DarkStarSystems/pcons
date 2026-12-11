@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """How pcons.util.process_tree handles a failing Win32 call.
 
-Each test makes one kernel32 call fail and checks what the caller sees.
+Each test makes a Win32 call fail and checks what the caller sees.
 Windows only: the module has no Win32 calls elsewhere.
 """
 
@@ -22,12 +22,13 @@ if sys.platform == "win32":
     from pcons.util.process_tree import ProcessTree
 
     QUOTA_ERROR = 1816
+    STATUS_ACCESS_DENIED = -0x3FFFFFDE  # 0xC0000022 as a signed NTSTATUS
     HANDLE_MAKERS = ("CreateJobObjectW", "OpenProcess", "OpenThread")
 
     class FailingKernel32:
-        """kernel32 with one function failing, recording every handle."""
+        """kernel32 with one function failing (or none), recording every handle."""
 
-        def __init__(self, real: Any, failing: str, result: object) -> None:
+        def __init__(self, real: Any, failing: str | None, result: object) -> None:
             self._real = real
             self._failing = failing
             self._result = result
@@ -72,11 +73,41 @@ if sys.platform == "win32":
         return started
 
     def failing_kernel32(
-        monkeypatch: pytest.MonkeyPatch, name: str, result: object
+        monkeypatch: pytest.MonkeyPatch, name: str | None = None, result: object = 0
     ) -> FailingKernel32:
         kernel32 = FailingKernel32(process_tree._kernel32, name, result)
         monkeypatch.setattr(process_tree, "_kernel32", kernel32)
         return kernel32
+
+    def failing_nt_resume(monkeypatch: pytest.MonkeyPatch) -> None:
+        ntdll = FailingKernel32(
+            process_tree._ntdll, "NtResumeProcess", STATUS_ACCESS_DENIED
+        )
+        monkeypatch.setattr(process_tree, "_ntdll", ntdll)
+
+    def run_print() -> str:
+        with ProcessTree(
+            [sys.executable, "-c", "print('ran')"], stdout=subprocess.PIPE, text=True
+        ) as tree:
+            out, _ = tree.proc.communicate(timeout=30)
+        return out
+
+    def test_the_child_resumes_without_a_thread_snapshot(
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        kernel32 = failing_kernel32(
+            monkeypatch, "CreateToolhelp32Snapshot", process_tree._INVALID_HANDLE_VALUE
+        )
+        assert run_print() == "ran\n"
+        assert sorted(kernel32.opened) == sorted(kernel32.closed)
+
+    def test_a_failed_nt_resume_falls_back_to_each_thread(
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        failing_nt_resume(monkeypatch)
+        kernel32 = failing_kernel32(monkeypatch)
+        assert run_print() == "ran\n"
+        assert sorted(kernel32.opened) == sorted(kernel32.closed)
 
     @pytest.mark.parametrize(
         "name",
@@ -121,6 +152,7 @@ if sys.platform == "win32":
         result: object,
         error: str,
     ) -> None:
+        failing_nt_resume(monkeypatch)
         kernel32 = failing_kernel32(monkeypatch, name, result)
         with pytest.raises(OSError, match=re.escape(error)):
             ProcessTree(

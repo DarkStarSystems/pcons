@@ -21,6 +21,7 @@ if sys.platform == "win32":
     _CREATE_SUSPENDED = 0x00000004
     _PROCESS_TERMINATE = 0x0001
     _PROCESS_SET_QUOTA = 0x0100
+    _PROCESS_SUSPEND_RESUME = 0x0800
     _THREAD_SUSPEND_RESUME = 0x0002
     _TH32CS_SNAPTHREAD = 0x00000004
     _JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x00000800
@@ -105,6 +106,11 @@ if sys.platform == "win32":
     _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     _kernel32.CloseHandle.restype = wintypes.BOOL
 
+    _ntdll = ctypes.WinDLL("ntdll")
+
+    _ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
+    _ntdll.NtResumeProcess.restype = ctypes.c_long
+
     def _last_error() -> OSError:
         return ctypes.WinError(ctypes.get_last_error())
 
@@ -141,6 +147,31 @@ if sys.platform == "win32":
             _kernel32.CloseHandle(process)
 
     def _resume(pid: int) -> None:
+        """Resume the suspended process *pid*.
+
+        NtResumeProcess resumes all its threads in one call. Finding them
+        in a snapshot of every thread on the system takes tens of
+        milliseconds, and much longer with many processes starting at once,
+        so that is only the fallback.
+        """
+        try:
+            _resume_process(pid)
+        except OSError as e:
+            logger.debug("resuming each thread of process %d: %s", pid, e)
+            _resume_threads(pid)
+
+    def _resume_process(pid: int) -> None:
+        process = _kernel32.OpenProcess(_PROCESS_SUSPEND_RESUME, False, pid)
+        if not process:
+            raise _last_error()
+        try:
+            status = _ntdll.NtResumeProcess(process)
+        finally:
+            _kernel32.CloseHandle(process)
+        if status < 0:
+            raise OSError(f"NtResumeProcess failed: NTSTATUS {status & 0xFFFFFFFF:#x}")
+
+    def _resume_threads(pid: int) -> None:
         snapshot = _kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPTHREAD, 0)
         if snapshot == _INVALID_HANDLE_VALUE:
             raise _last_error()
