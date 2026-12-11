@@ -3423,6 +3423,8 @@ make -C build
 
 The Makefile generator supports the same project structure as the Ninja generator, so you can switch between them without changing your build script.
 
+It writes GNU Makefiles whose commands run in a POSIX shell. On Windows that's the `sh.exe` of MSYS2 or Git for Windows, which GNU make uses when one is on `PATH`. Either `make` works: a native one like `mingw32-make`, or MSYS2's own. The Makefile turns off MSYS's rewriting of arguments that look like POSIX paths, which would otherwise turn MSVC's `/flags` into file paths.
+
 #### Xcode project generator
 
 Pcons can also generate Xcode projects, though the functionality is significantly limited compared to Ninja and Makefiles.

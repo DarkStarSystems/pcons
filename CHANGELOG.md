@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   variables, variant, generator) are kept when its source directory's drive
   letter appears in the other case, as `E:` and `e:` do from different
   shells. pcons used to take it for another source tree and start fresh.
+- Makefiles build on Windows with MSYS2's `make`. MSYS rewrote MSVC's
+  `/flags` as file paths (`/showIncludes` became `C:\msys64\showIncludes`),
+  and couldn't find a tool the build made, such as a code generator, in
+  the build directory.
 
 ## [0.34.0] - 2026-12-01
 

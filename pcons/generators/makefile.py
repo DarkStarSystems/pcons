@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO, cast
 
 from pcons.core.node import AliasNode, FileNode, Node
-from pcons.core.paths import PathResolver
+from pcons.core.paths import PathResolver, executable_form
 from pcons.core.subst import PathToken
 from pcons.generators.generator import (
     BaseGenerator,
@@ -33,7 +33,9 @@ class MakefileGenerator(BaseGenerator):
 
     Writes a complete Makefile: variables, directory rules, build rules,
     phony aliases, depfile includes, and a clean target. Requires GNU
-    Make 3.80+ for order-only prerequisites.
+    Make 3.80+ for order-only prerequisites. Its recipes are POSIX shell
+    commands: on Windows, GNU make runs them with the ``sh.exe`` of MSYS2 or
+    Git for Windows.
     """
 
     _supports_compile_commands = True
@@ -95,6 +97,23 @@ class MakefileGenerator(BaseGenerator):
         f.write(".SUFFIXES:\n")
         f.write("MAKEFLAGS += --no-builtin-rules\n")
         f.write("\n")
+        from pcons.configure.platform import get_platform
+
+        if get_platform().is_windows:
+            # MSYS's make and sh rewrite an argument that looks like a POSIX
+            # path when they start a Windows program: MSVC's /showIncludes
+            # became C:\msys64\showIncludes. pcons writes Windows paths itself.
+            f.write("# Pass Windows programs their arguments as written (MSYS)\n")
+            f.write("export MSYS2_ARG_CONV_EXCL := *\n")
+            f.write("export MSYS_NO_PATHCONV := 1\n")
+            f.write("\n")
+
+    @staticmethod
+    def _executable_form(path: str) -> str:
+        """*path* as a POSIX shell runs it, as every recipe is, on Windows too:
+        ``./tool.exe``, which ``sh`` finds where ``cmd.exe``'s ``.\\tool.exe``
+        would lose its backslash."""
+        return executable_form(path, windows=False)
 
     def _write_variables(self, f: TextIO, project: Project, output_dir: Path) -> None:
         """Write global variables."""
