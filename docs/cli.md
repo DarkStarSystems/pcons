@@ -62,7 +62,7 @@ alone; a bare `pcons` builds them all.
 | Option | |
 |---|---|
 | `-j N`, `--jobs N` | Parallel build jobs |
-| `--ninja PROG` | Ninja-compatible runner to invoke, e.g. `n2`. Defaults to `$NINJA`, then `ninja` |
+| `--ninja PROG` | Ninja-compatible runner to invoke, e.g. `n2`. Defaults to `$NINJA`, then `ninja` on `PATH`, then on Windows the ninja Visual Studio bundles, then `uvx ninja` |
 | `--watch` | Build, then rebuild whenever a watched file changes; Ctrl-C to stop. See [Watching for changes](user-guide.md#watching-for-changes) |
 | `--no-converge-check` | Skip the check that the build converged (below) |
 

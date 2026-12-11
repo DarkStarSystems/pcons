@@ -64,6 +64,31 @@ def _find_msvc_install() -> Path | None:
     return None
 
 
+#: Where Visual Studio's C++ CMake tools put the ninja they bundle, under an
+#: install's directory: VS 2019 and later, the IDE and the Build Tools alike.
+_VS_NINJA = r"Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
+
+
+@functools.cache
+def find_vs_ninja() -> Path | None:
+    """The ninja Visual Studio bundles, from its newest install that has
+    one, or None."""
+    vswhere = _find_vswhere()
+    if vswhere is None:
+        return None
+    try:
+        result = subprocess.run(
+            [str(vswhere), "-products", "*", "-sort", "-utf8", "-find", _VS_NINJA],
+            capture_output=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    found = result.stdout.splitlines() if result.returncode == 0 else []
+    return Path(found[0]) if found else None
+
+
 def _version_sort_key(name: str) -> tuple[int, ...] | None:
     """Parse a dot-separated version directory name into an int tuple.
 
