@@ -920,13 +920,13 @@ Run `ninja` or `make` yourself and you're back to what they know: output paths a
 
 Name a target when you need to refer to it by name, from another script above all. Otherwise leave the name out and keep the `Target` the builder returned.
 
-**Named targets.** `Program`, `StaticLibrary`, `SharedLibrary`, `ObjectLibrary`, `HeaderOnlyLibrary`, `MetalLibrary`, `CargoBuild` for a library crate, `find_package` and the Qt program and library builders always take a name, because it's also the base name of the file they write. `Command`, `PyBuilder` calls, `Install`, `InstallAs`, `InstallDir`, `OverlayDir`, `Tarfile`, `Zipfile`, `android_apk()`, `sign_apk()` and `create_universal_binary()` take one as an optional keyword, `name=`. Either way the name is the target's identity, unique within its project and environment *for its kind of target* — one name may belong to a program and a library at once, since `foo` and `libfoo.so` are different files — and it does three jobs:
+**Named targets.** `Program`, `StaticLibrary`, `SharedLibrary`, `ObjectLibrary`, `HeaderOnlyLibrary`, `MetalLibrary`, `CargoBuild` for a library crate, `find_package` and the Qt program and library builders always take a name, because it's also the base name of the file they write. `Command`, `Object`, `PyBuilder` calls, `Install`, `InstallAs`, `InstallDir`, `OverlayDir`, `Tarfile`, `Zipfile`, `android_apk()`, `sign_apk()` and `create_universal_binary()` take one as an optional keyword, `name=`. Either way the name is the target's identity, unique within its project and environment *for its kind of target* — one name may belong to a program and a library at once, since `foo` and `libfoo.so` are different files — and it does three jobs:
 
 - **It names what the build writes**, or rather the base of it: the toolchain adds the prefix and suffix. `Program("myapp")` writes `myapp`, or `myapp.exe` on Windows; `SharedLibrary("net")` writes `libnet.so`, `libnet.dylib` or `net.dll`. That is why a script names the target rather than the file: the filename differs on every platform. `output_name`, `output_prefix` and `output_suffix` override the parts; `output_filename` replaces the whole name.
 - **It names the build subdir for that target.** A program's objects go in `obj.<name>/`; every other compiled kind adds its own word, so a static library's objects go in `obj.<name>.static/`, a shared library's in `obj.<name>.shared/`, an object library's in `obj.<name>.object/` and a `MetalLibrary`'s in `obj.<name>.metal/`. A Qt target's generated sources sit beside its objects, in `qt.<name>/` or `qt.<name>.shared/`, and a Cargo crate's tree in `cargo/<name>/`.
 - **It's how everything refers to the target.** `get_target()`, `Default("myapp")`, `pcons explain myapp` and `pcons build myapp` all take it, as do `myapp@env` and `sub::myapp@env`, and it's how a script reaches a target another subdirectory declared. Where one name does belong to two kinds, no spelling picks one out, so all of those refuse it and say why: keep the `Target` the builder returned, or give one an alias.
 
-The first two jobs belong to the builders that derive a path from the name. A `name=` on `Command`, `Install` or an archive changes no path, since the call already says what to write; it's there for the third.
+The first two jobs belong to the builders that derive a path from the name. A `name=` on `Command`, `Install` or an archive changes no path, since the call already says what to write; it's there for the third. `Object` does the second job too: a named one's object goes in `obj.<name>.object/`, as an object library's does, and an unnamed one's in `obj.object/`.
 
 **Anonymous targets.** A builder called without a name makes one, as do `Test` and the steps built on `Command` that pass no name through: a `CargoBuild` bin crate, the Qt deploy steps, the installers. Pcons labels each by what it builds: a command or an archive by its first output's path as the build tool writes it, an install by its flattened destination, a `Test` by the test's own name. A label is there to be read, in `pcons info --targets`, `pcons explain`, the build-tiers report and error messages; labels may repeat, and no lookup answers to one.
 
@@ -1949,6 +1949,20 @@ with env.override() as careful:
 The file stays part of the target, so it keeps the target's include dirs, defines, and everything inherited from its dependencies — only the environment layer changes.
 
 `env.cc.Object()` (see `examples/17_object_sources`) is another way to apply unique flags: compiling a standalone object that several targets can link directly. It sits outside any target, so no target's usage requirements apply to it, and it can use its own or any environment. Its first argument is the object's path; a relative one is placed in the environment's build directory (under its `build_prefix`, if any), so `env.cc.Object("helper.o", "src/helper.c")` and the example's `build_dir / "helper.o"` land in the same place.
+
+#### One Source, One Object: `project.Object()`
+
+`project.Object(env, source)` compiles one source to one object file and returns a `Target`, as SCons's `env.Object()` does. It compiles the source as an `ObjectLibrary` would: with the compiler the environment has for its suffix, so the same call works with GCC, Clang, MSVC and clang-cl, and with the target's usage requirements and those of what it links. The `Target` can be a source of a program or library, or be installed:
+
+```python
+greeting = project.Object(env, "src/greeting.c")
+greeting.private.defines.append("LOUD")  # this object only
+
+app = project.Program("app", env, sources=["src/main.c", greeting])
+project.Install("lib", [greeting])
+```
+
+An unnamed object goes in `obj.object/` under the build directory, below the source's own directory: `build/obj.object/src/greeting.c.o`. Give it a `name=` to refer to it by name; its object then goes in `obj.<name>.object/`. Two objects that compile one source the same way share one object file. Two that compile it differently, such as with different defines, would both write `obj.object/` unnamed, so one of them needs a name. To compile several sources, use `ObjectLibrary`. See `examples/103_object`.
 
 ### Multiple Toolchains
 

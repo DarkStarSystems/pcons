@@ -6,6 +6,7 @@ This module provides builders for compiled targets:
 - StaticLibrary: Create static libraries (.a, .lib)
 - SharedLibrary: Create shared libraries (.so, .dylib, .dll)
 - ObjectLibrary: Compile sources without linking
+- Object: Compile one source to one object file
 - HeaderOnlyLibrary: Interface library with no sources
 - Command: Custom command builder
 """
@@ -238,6 +239,80 @@ class ObjectLibraryBuilder:
         if depends:
             target.depends(*depends)
 
+        return target
+
+
+@builder(
+    "Object",
+    target_type="object",
+    requires_env=True,
+    factory_class=CompileLinkFactory,
+)
+class ObjectBuilder:
+    """Compile one source to an object file."""
+
+    @staticmethod
+    def create_target(
+        project: Project,
+        env: Environment,
+        source: str | Path | Node | Target,
+        *,
+        name: str | None = None,
+        depends: Sequence[Target | Node | Path | str] | None = None,
+        defined_at: SourceLocation | None = None,
+    ) -> Target:
+        """Create an Object target.
+
+        The source compiles as an ObjectLibrary's do: with the compiler
+        *env* has for its suffix, the target's usage requirements and its
+        dependencies'. The target is an object library with one source and
+        an optional name.
+
+        Args:
+            project: The project to add the target to.
+            env: Environment to compile with.
+            source: The source file to compile. For several, use
+                ObjectLibrary.
+            name: Optional name for the target, to refer to it by name. As
+                an ObjectLibrary's name does, it names the directory the
+                object goes in, ``obj.<name>.object/``; without one the
+                object goes in ``obj.object/``.
+            depends: Extra implicit dependencies (see Program).
+            defined_at: Source location where this was defined (auto-captured).
+
+        Returns:
+            A new Target whose output is the object file.
+
+        Raises:
+            TypeError: If env is not an Environment, source is a list, or
+                name is not a string.
+        """
+        from pcons.core.environment import Environment as Env
+
+        if not isinstance(env, Env):
+            raise PconsTypeError(
+                f"Object() first argument must be an Environment, got "
+                f"{type(env).__name__}. Use Object(env, source)."
+            )
+        if isinstance(source, (list, tuple)):
+            raise PconsTypeError(
+                "Object() compiles one source. For several, use "
+                'ObjectLibrary("name", env, sources=[...]).'
+            )
+        if name is not None:
+            _validate_builder_name(name, "Object")
+        target = Target(
+            name or "object",
+            target_type="object",
+            defined_at=defined_at or get_caller_location(),
+            project=project,
+            env=env,
+            anonymous=name is None,
+        )
+        target._builder_name = "Object"
+        target.add_sources([source])
+        if depends:
+            target.depends(*depends)
         return target
 
 

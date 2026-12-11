@@ -13,6 +13,7 @@ import os
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, NamedTuple
 
+from pcons.core.builder import output_label
 from pcons.core.debug import is_enabled, trace, trace_value
 from pcons.core.errors import OutputCollisionError, PconsError, PconsValueError
 from pcons.core.graph import strongly_connected_components
@@ -102,8 +103,13 @@ def object_subdir(source_dir: PurePath) -> list[str]:
 
 
 def object_dir_name(target: Target) -> str:
-    """The subdirectory of ``target.build_dir`` holding *target*'s objects."""
-    return f"obj.{target.name}{target_kind_suffix(target.target_type)}"
+    """The subdirectory of ``target.build_dir`` holding *target*'s objects.
+
+    An anonymous target has no name to put in it: an unnamed ``Object``'s
+    object goes in ``obj.object/``.
+    """
+    name = "" if target.anonymous else f".{target.name}"
+    return f"obj{name}{target_kind_suffix(target.target_type)}"
 
 
 def _compilers_by_language_priority(env: Environment) -> list[str]:
@@ -572,6 +578,10 @@ class CompileLinkFactory:
         elif target.target_type == "object":
             # Object-only targets: output_nodes are the object files
             target.output_nodes = list(target.intermediate_nodes)
+
+        if target.anonymous and target.output_nodes:
+            # Labelled by what it builds, as an anonymous command is.
+            target.name = output_label(env, target.output_nodes[0].path)
 
         if target.output_nodes:
             trace("resolve", "  Output: %s", [str(n.path) for n in target.output_nodes])

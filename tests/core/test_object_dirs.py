@@ -272,3 +272,16 @@ class TestObjectsSharedByDesign:
         project.resolve()
 
         assert one.intermediate_nodes == two.intermediate_nodes
+
+    def test_two_object_libraries_compiling_a_source_identically_share_it(
+        self, tmp_path, sources, gcc_toolchain
+    ):
+        """Both list the one object as an output, without colliding."""
+        project = Project("p", root_dir=tmp_path)
+        env = project.Environment(toolchain=gcc_toolchain)
+        one = project.ObjectLibrary("one", env, sources=["src/a.c"])
+        two = project.ObjectLibrary("two", env, sources=["src/a.c"])
+        project.resolve()
+
+        assert one.output_nodes == two.output_nodes
+        assert _object_dirs(two) == {"build/obj.one.object/src"}

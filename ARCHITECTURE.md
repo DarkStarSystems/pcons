@@ -20,7 +20,7 @@ A modern Python-based build system that generates Ninja (or other) build files.
 | Program, StaticLibrary, SharedLibrary | Implemented | Compile/link builders |
 | Install, InstallAs, InstallDir | Implemented | File installation builders |
 | Tarfile, Zipfile | Implemented | Archive builders |
-| HeaderOnlyLibrary, ObjectLibrary | Implemented | Interface and object-only |
+| HeaderOnlyLibrary, ObjectLibrary, Object | Implemented | Interface and object-only |
 | Command | Implemented | Custom shell commands |
 | **Configure Phase** | | |
 | Configure class | Implemented | Program/toolchain finding, PATH-keyed caching |
@@ -500,7 +500,7 @@ project.InstallSymlink("dist/latest", app)
 4. **Resolution**: Builders can provide a `factory_class` that handles target resolution
 
 **Built-in builders** (in `pcons/builders/`):
-- `compile.py`: Program, StaticLibrary, SharedLibrary, ObjectLibrary, HeaderOnlyLibrary, Command
+- `compile.py`: Program, StaticLibrary, SharedLibrary, ObjectLibrary, Object, HeaderOnlyLibrary, Command
 - `install.py`: Install, InstallAs, InstallDir
 - `archive.py`: Tarfile, Zipfile
 
@@ -1040,6 +1040,7 @@ project.Install("dist/", [lib, archive, generated])
 - `project.SharedLibrary()` - Shared/dynamic libraries
 - `project.HeaderOnlyLibrary()` - Header-only interface libraries
 - `project.ObjectLibrary()` - Object files without linking
+- `project.Object()` - One source compiled to one object file
 - `project.Tarfile()` - Tar archives (.tar, .tar.gz, .tar.bz2, .tar.xz)
 - `project.Zipfile()` - Zip archives
 - `project.Install()` - Install/copy operations

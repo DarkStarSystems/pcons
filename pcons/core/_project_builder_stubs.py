@@ -248,6 +248,17 @@ if TYPE_CHECKING:
             """Create a Windows MSIX package [win32 only]"""
             ...
 
+        def Object(
+            self,
+            env: Env,
+            source: str | Path | Node | Target,
+            *,
+            name: str | None = None,
+            depends: Sequence[Target | Node | Path | str] | None = None,
+        ) -> Target:
+            """Compile one source to an object file."""
+            ...
+
         def ObjectLibrary(
             self,
             name: str,
