@@ -34,6 +34,7 @@ from pcons.core.subst import (
     color_flags_allowed,
     color_flags_forced,
 )
+from pcons.generators import msvc_deps
 from pcons.generators.generator import (
     BaseGenerator,
     apply_context_overrides,
@@ -387,7 +388,7 @@ class NinjaGenerator(BaseGenerator):
                 # localized (e.g. German/Japanese) cl.exe this default
                 # silently matches nothing and header deps are dropped, so
                 # pin it explicitly rather than relying on ninja's default.
-                f.write("  msvc_deps_prefix = Note: including file: \n")
+                f.write(f"  msvc_deps_prefix = {msvc_deps.PREFIX} \n")
             elif deps_style == "gcc":
                 # A depfile named after the output is the rule's; one with a
                 # path of its own is bound on the edge.

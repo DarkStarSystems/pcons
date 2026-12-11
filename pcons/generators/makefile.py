@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, TextIO, cast
 from pcons.core.node import AliasNode, FileNode, Node
 from pcons.core.paths import PathResolver, executable_form
 from pcons.core.subst import PathToken
+from pcons.generators import msvc_deps
 from pcons.generators.generator import (
     BaseGenerator,
     apply_context_overrides,
@@ -282,10 +283,25 @@ class MakefileGenerator(BaseGenerator):
         f.write(f"{output}: {prereq_str}{order_only_str}\n")
 
         command = self._get_command(node, target, project, sources)
+        if command and build_info.get("deps_style") == "msvc" and depfile is None:
+            command = self._recording_includes(node, command)
         if command:
             f.write(f"\t{self._escape_dollar_for_recipe(command)}\n")
 
         f.write("\n")
+
+    def _recording_includes(self, node: FileNode, command: str) -> str:
+        """*command*, run so the headers it reports MSVC's way land in a
+        depfile make includes, as ninja keeps them with ``deps = msvc``."""
+        target = self._text(node.path, built=True)
+        depfile = f"{target}.d"
+        self._depfiles.add(depfile)
+        python = shlex.quote(sys.executable.replace("\\", "/"))
+        script = shlex.quote(Path(msvc_deps.__file__).as_posix())
+        return (
+            f"{python} -I -S {script} {shlex.quote(depfile)} "
+            f"{shlex.quote(target)} -- {command}"
+        )
 
     def _get_command(
         self,

@@ -34,6 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   variables, variant, generator) are kept when its source directory's drive
   letter appears in the other case, as `E:` and `e:` do from different
   shells. pcons used to take it for another source tree and start fresh.
+- Makefiles rebuild what includes a header when it changes, with MSVC and
+  clang-cl too. They report headers as `/showIncludes` lines, which ninja
+  reads but make can't, so make knew only the sources: editing a header
+  rebuilt nothing. Each such compile now runs through a small script that
+  writes the headers to a depfile, as `gcc -MMD` does, and keeps those
+  lines off the console.
 - Makefiles build on Windows with MSYS2's `make`. MSYS rewrote MSVC's
   `/flags` as file paths (`/showIncludes` became `C:\msys64\showIncludes`),
   and couldn't find a tool the build made, such as a code generator, in
