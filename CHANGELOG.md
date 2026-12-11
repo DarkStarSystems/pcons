@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`project.Object(env, source)`** compiles one source to one object file,
+  as SCons's `env.Object()` does, and returns a `Target` that can be a
+  source of a program or library, or be installed. The environment's
+  compiler for the source's suffix compiles it, with the target's own usage
+  requirements. Unnamed, the object goes in `obj.object/`; `name=` names
+  the target, and puts the object in `obj.<name>.object/`. See
+  `examples/103_object`.
+
 ### Fixed
 
 - `env.cxx.set_standard()` replaces the standard already set, as
@@ -18,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   snapshot of every thread on the system, which took tens of milliseconds
   per test and much longer with many tests starting at once (5-10 s per
   test at `-j32` on a 32-core machine).
+- Two object libraries compiling one source with the same flags share one
+  object. pcons used to refuse the build as two targets producing one file.
 
 ## [0.34.0] - 2026-12-01
 

@@ -1,0 +1,39 @@
+# Test configuration for the object example
+
+[test]
+description = "project.Object(): one source compiled to one object, used as a source of a program and a library, and installed"
+
+expected_outputs = [
+    "build/obj.object/src/greeting.c.o",
+    "build/obj.answer.object/src/answer.c.o",
+    "build/app",
+]
+
+expected_install_outputs = [
+    "lib/greeting.c.o",
+]
+
+[verify]
+commands = [
+    # greeting.c saw -DLOUD; main.c did not need it.
+    { run = "./build/app", expect_stdout = "HELLO, the answer is 42" },
+]
+
+[[rebuild]]
+description = "Touching one object's source recompiles that object and relinks the program"
+touch = "src/greeting.c"
+expect_rebuild = [
+    "obj.object/src/greeting.c.o",
+    "app",
+]
+expect_no_rebuild = [
+    "obj.answer.object/src/answer.c.o",
+]
+
+[[rebuild]]
+description = "Nothing changed, nothing rebuilt"
+expect_no_work = true
+
+[skip]
+# Xcode builds the targets itself and has no object-only target.
+generators = ["xcode"]

@@ -1646,13 +1646,17 @@ class Project(_ProjectBuilders):
         ends up holding both environments' objects with no warning
         (issue #96). Raise at the collision instead, naming both targets.
 
-        The objects a compile produces are checked as they are created, by
-        the factory that knows which compiles are genuinely the same; see
-        ``CompileLinkFactory._object_node``.
+        An output that is also one of the target's intermediate nodes, as an
+        object library's objects are, is checked by the factory as it creates
+        it: only the factory knows when two compiles are genuinely the same
+        and share one object. See ``CompileLinkFactory._object_node``.
         """
         producers: dict[int, Target] = {}
         for target in self.targets:
+            made_by_factory = {id(node) for node in target.intermediate_nodes}
             for node in target.output_nodes:
+                if id(node) in made_by_factory:
+                    continue
                 other = producers.get(id(node))
                 if other is None:
                     producers[id(node)] = target
