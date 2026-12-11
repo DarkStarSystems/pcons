@@ -3082,6 +3082,34 @@ class TestNonPersistingRunsLeaveTheCacheAlone:
         assert cache.get("vars") is None
         assert cache.get("source_dir") == str(moved)
 
+    @pytest.mark.skipif(sys.platform != "win32", reason="Windows paths ignore case")
+    def test_a_drive_letter_in_other_case_is_the_same_source(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """E:\\src and e:\\src are one directory, so the cache still applies."""
+        from pcons.core.cache import BuildCache
+
+        source = tmp_path / "a"
+        source.mkdir()
+        (source / "hello.in").write_text("hi")
+        (source / "pcons-build.py").write_text(RUN_SCRIPT)
+        monkeypatch.delenv("PCONS_BUILD_DIR", raising=False)
+        monkeypatch.chdir(source)
+        _clear_cli_vars()
+        assert _invoke("generate", "CC=clang").exit_code == 0
+
+        cache = BuildCache(source / "build")
+        recorded = cache.get("source_dir")
+        cache.set("source_dir", recorded[0].swapcase() + recorded[1:])
+        cache.save()
+        from pcons.core.project import Project
+
+        Project._clear_tree()
+        _clear_cli_vars()
+        assert _invoke("generate").exit_code == 0
+
+        assert BuildCache(source / "build").get("vars") == {"CC": "clang"}
+
 
 class TestRunGroupWithModules:
     """A module's commands, which need no build script (decision 12)."""

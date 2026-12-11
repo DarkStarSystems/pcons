@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   test at `-j32` on a 32-core machine).
 - Two object libraries compiling one source with the same flags share one
   object. pcons used to refuse the build as two targets producing one file.
+- On Windows, a build directory's remembered settings (`KEY=value`
+  variables, variant, generator) are kept when its source directory's drive
+  letter appears in the other case, as `E:` and `e:` do from different
+  shells. pcons used to take it for another source tree and start fresh.
 
 ## [0.34.0] - 2026-12-01
 
