@@ -786,3 +786,52 @@ class TestMakefileDyndep:
         with pytest.raises(PconsError):
             BaseGenerator._generate_pending(project)
         assert not (tmp_path / "build" / "Makefile").exists()
+
+
+def _platform(monkeypatch: pytest.MonkeyPatch, os_name: str) -> None:
+    from pcons.configure.platform import Platform
+
+    windows = os_name == "windows"
+    platform = Platform(
+        os=os_name,
+        arch="x86_64",
+        is_64bit=True,
+        exe_suffix=".exe" if windows else "",
+        shared_lib_suffix=".dll" if windows else ".so",
+        shared_lib_prefix="" if windows else "lib",
+        static_lib_suffix=".lib" if windows else ".a",
+        static_lib_prefix="" if windows else "lib",
+        object_suffix=".obj" if windows else ".o",
+    )
+    monkeypatch.setattr("pcons.configure.platform.get_platform", lambda: platform)
+
+
+class TestMakefileOnWindows:
+    """A Makefile's recipes run in a POSIX shell, on Windows MSYS2's or
+    Git's, whose runtime would rewrite MSVC's /flags as paths."""
+
+    @staticmethod
+    def _makefile(tmp_path) -> str:
+        project = Project("test", root_dir=tmp_path, build_dir=".")
+        MakefileGenerator().generate(project)
+        BaseGenerator._generate_pending(project)
+        return (tmp_path / "Makefile").read_text()
+
+    def test_msys_path_conversion_is_off(self, tmp_path, monkeypatch):
+        _platform(monkeypatch, "windows")
+        content = self._makefile(tmp_path)
+        assert "export MSYS2_ARG_CONV_EXCL := *" in content
+        assert "export MSYS_NO_PATHCONV := 1" in content
+
+    def test_elsewhere_there_is_nothing_to_turn_off(self, tmp_path, monkeypatch):
+        _platform(monkeypatch, "linux")
+        assert "MSYS" not in self._makefile(tmp_path)
+
+    def test_a_built_tool_is_run_with_a_directory(self, tmp_path, monkeypatch):
+        """sh never looks in the working directory for a bare name, and
+        would drop the backslash of cmd.exe's .\\tool.exe."""
+        _platform(monkeypatch, "windows")
+        assert MakefileGenerator._executable_form("tool.exe") == "./tool.exe"
+        assert MakefileGenerator._executable_form("bin/tool.exe") == "./bin/tool.exe"
+        absolute = (tmp_path / "tool.exe").as_posix()
+        assert MakefileGenerator._executable_form(absolute) == absolute
