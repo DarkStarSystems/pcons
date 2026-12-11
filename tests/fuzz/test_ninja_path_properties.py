@@ -112,14 +112,26 @@ def test_ninja_builds_and_second_run_is_a_no_op(tmp_path, spec):
     build_dir, expected = build_project(tmp_path, spec)
 
     first = subprocess.run(
-        ["ninja"], cwd=build_dir, capture_output=True, text=True, check=False
+        ["ninja"],
+        cwd=build_dir,
+        capture_output=True,
+        check=False,
+        # ninja prints paths as the build file has them: UTF-8, whatever
+        # the console's code page.
+        encoding="utf-8",
+        errors="replace",
     )
     assert first.returncode == 0, first.stderr or first.stdout
     for output in expected:
         assert (build_dir / output).exists(), f"{output!r} was not produced"
 
     second = subprocess.run(
-        ["ninja"], cwd=build_dir, capture_output=True, text=True, check=False
+        ["ninja"],
+        cwd=build_dir,
+        capture_output=True,
+        check=False,
+        encoding="utf-8",
+        errors="replace",
     )
     assert second.returncode == 0, second.stderr or second.stdout
     assert "no work to do" in second.stdout, second.stdout
