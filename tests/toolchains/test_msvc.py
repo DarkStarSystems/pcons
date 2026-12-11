@@ -805,3 +805,56 @@ class TestUseMsvcToolPaths:
         use_msvc_tool_paths(env, self.TOOLS)
 
         assert not env.has_tool("link") and not env.has_tool("lib")
+
+
+class TestFindVsNinja:
+    """The ninja Visual Studio bundles with its C++ CMake tools."""
+
+    @pytest.fixture(autouse=True)
+    def _uncached(self):
+        from pcons.toolchains.msvc import find_vs_ninja
+
+        find_vs_ninja.cache_clear()
+        yield
+        find_vs_ninja.cache_clear()
+
+    def test_the_newest_install_with_one(self, tmp_path, monkeypatch):
+        import subprocess
+
+        from pcons.toolchains.msvc import find_vs_ninja
+
+        newest, older = tmp_path / "2026" / "ninja.exe", tmp_path / "2022" / "ninja.exe"
+        calls = []
+
+        def run(args, **kwargs):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0, f"{newest}\n{older}\n", "")
+
+        monkeypatch.setattr(
+            "pcons.toolchains.msvc._find_vswhere", lambda: tmp_path / "vswhere.exe"
+        )
+        monkeypatch.setattr("subprocess.run", run)
+
+        assert find_vs_ninja() == newest
+        # Build Tools count, not just the IDE, and the newest comes first.
+        assert {"-products", "*", "-sort"} <= set(calls[0])
+
+    def test_none_without_visual_studio(self, monkeypatch):
+        from pcons.toolchains.msvc import find_vs_ninja
+
+        monkeypatch.setattr("pcons.toolchains.msvc._find_vswhere", lambda: None)
+        assert find_vs_ninja() is None
+
+    def test_none_when_no_install_has_one(self, tmp_path, monkeypatch):
+        import subprocess
+
+        from pcons.toolchains.msvc import find_vs_ninja
+
+        monkeypatch.setattr(
+            "pcons.toolchains.msvc._find_vswhere", lambda: tmp_path / "vswhere.exe"
+        )
+        monkeypatch.setattr(
+            "subprocess.run",
+            lambda args, **kw: subprocess.CompletedProcess(args, 0, "", ""),
+        )
+        assert find_vs_ninja() is None

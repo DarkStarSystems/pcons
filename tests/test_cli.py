@@ -6066,6 +6066,11 @@ class TestFindNinjaRunner:
     missing on a machine that has uv.
     """
 
+    @pytest.fixture(autouse=True)
+    def _no_visual_studio(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """This machine's Visual Studio, if any, stays out of these tests."""
+        monkeypatch.setattr("pcons.toolchains.msvc.find_vs_ninja", lambda: None)
+
     @staticmethod
     def _which(monkeypatch: pytest.MonkeyPatch, table: dict[str, str]) -> None:
         monkeypatch.setattr(shutil, "which", lambda name: table.get(name))
@@ -6115,6 +6120,19 @@ class TestFindNinjaRunner:
         self._which(monkeypatch, {"ninja": "/usr/bin/ninja", "uvx": "/usr/bin/uvx"})
         assert _find_ninja() == ["/usr/bin/ninja"]
 
+    def test_visual_studios_ninja_comes_after_path(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """VS bundles ninja, so a machine with only VS can build, without
+        uvx fetching one."""
+        monkeypatch.delenv("NINJA", raising=False)
+        vs_ninja = Path("C:/VS/Common7/ninja.exe")
+        monkeypatch.setattr("pcons.toolchains.msvc.find_vs_ninja", lambda: vs_ninja)
+        self._which(monkeypatch, {"uvx": "/usr/bin/uvx"})
+        assert _find_ninja() == [str(vs_ninja)]
+        self._which(monkeypatch, {"ninja": "/usr/bin/ninja"})
+        assert _find_ninja() == ["/usr/bin/ninja"]
+
     def test_uvx_is_the_fallback_when_ninja_is_absent(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -6153,6 +6171,7 @@ class TestBuildToolCommandLines:
     def _only(monkeypatch: pytest.MonkeyPatch, name: str, path: str) -> None:
         monkeypatch.delenv("NINJA", raising=False)
         monkeypatch.setattr(shutil, "which", lambda n: path if n == name else None)
+        monkeypatch.setattr("pcons.toolchains.msvc.find_vs_ninja", lambda: None)
 
     def test_ninja_gets_the_build_dir_jobs_verbose_and_targets(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

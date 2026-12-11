@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   requirements. Unnamed, the object goes in `obj.object/`; `name=` names
   the target, and puts the object in `obj.<name>.object/`. See
   `examples/103_object`.
+- **Pcons uses the ninja Visual Studio bundles.** On Windows, when `ninja`
+  isn't on `PATH`, pcons runs the one VS 2019 and later install with their
+  C++ CMake tools, which the "Desktop development with C++" workload
+  includes. A machine with only Visual Studio builds without installing
+  ninja.
 
 ### Fixed
 

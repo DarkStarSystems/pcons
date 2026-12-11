@@ -935,7 +935,8 @@ def run_script(
 
 
 def _find_ninja(override: str | None = None) -> list[str] | None:
-    """Find ninja-compatible executable, falling back to uvx.
+    """Find ninja-compatible executable: on PATH, then the one Visual Studio
+    bundles, then through uvx.
 
     Args:
         override: Explicit program name or path (e.g., "n2"). If given, takes
@@ -960,6 +961,13 @@ def _find_ninja(override: str | None = None) -> list[str] | None:
     ninja = shutil.which("ninja")
     if ninja is not None:
         return [ninja]
+
+    from pcons.toolchains.msvc import find_vs_ninja
+
+    vs_ninja = find_vs_ninja()
+    if vs_ninja is not None:
+        logger.info("ninja not in PATH, using Visual Studio's: %s", vs_ninja)
+        return [str(vs_ninja)]
 
     uvx = shutil.which("uvx")
     if uvx is not None:
