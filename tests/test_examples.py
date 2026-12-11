@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -156,11 +157,22 @@ def parse_ninja_output(output: str) -> tuple[list[str], bool]:
     return rebuilt_targets, is_no_work
 
 
+def _build_dir_mtimes(build_dir: Path) -> dict[str, int]:
+    """Each file under *build_dir* by its path relative to it, with its
+    modification time."""
+    return {
+        path.relative_to(build_dir).as_posix(): path.stat().st_mtime_ns
+        for path in build_dir.rglob("*")
+        if path.is_file()
+    }
+
+
 def run_rebuild_test(
     work_dir: Path,
     build_dir: Path,
     rebuild_config: dict[str, Any],
     toolchain: str | None = None,
+    generator: str = "ninja",
 ) -> None:
     """Run a single rebuild test scenario.
 
@@ -171,6 +183,7 @@ def run_rebuild_test(
                        'create', 'remove', 'expect_rebuild', 'expect_no_rebuild', 'expect_no_work',
                        'run', 'expect_stdout', 'expect_returncode'
         toolchain: Optional toolchain name (used for platform path adaptation)
+        generator: "ninja" or "make", the build files to rebuild with
     """
     description = rebuild_config.get("description", "unnamed rebuild test")
 
@@ -202,29 +215,39 @@ def run_rebuild_test(
             pytest.fail(
                 f"Rebuild test '{description}': touch file not found: {touch_file}"
             )
-        # Update modification time
+        if generator == "make":
+            # make may compare whole seconds (GNU make 3.81, macOS's), so a
+            # file touched in the second the build ended looks no newer.
+            time.sleep(1.1)
         touch_path.touch()
 
-    # 2. Run ninja -C build_dir
-    ninja_cmd = _find_ninja()
-    assert ninja_cmd is not None, "ninja not available"
+    # 2. Rebuild, and 3. find what was rebuilt
+    if generator == "make":
+        # make names no targets as ninja does: what it rebuilt is what changed.
+        before = _build_dir_mtimes(build_dir)
+        command = ["make", "-C", str(build_dir)]
+    else:
+        ninja_cmd = _find_ninja()
+        assert ninja_cmd is not None, "ninja not available"
+        command = [*ninja_cmd, "-C", str(build_dir)]
     result = subprocess.run(
-        [*ninja_cmd, "-C", str(build_dir)],
-        cwd=work_dir,
-        capture_output=True,
-        text=True,
-        timeout=120,
+        command, cwd=work_dir, capture_output=True, text=True, timeout=120
     )
 
     if result.returncode != 0:
-        print(f"Ninja stdout:\n{result.stdout}")
-        print(f"Ninja stderr:\n{result.stderr}")
+        print(f"{generator} stdout:\n{result.stdout}")
+        print(f"{generator} stderr:\n{result.stderr}")
         pytest.fail(
-            f"Rebuild test '{description}': ninja failed with code {result.returncode}"
+            f"Rebuild test '{description}': {generator} failed with code "
+            f"{result.returncode}"
         )
 
-    # 3. Parse output with parse_ninja_output()
-    rebuilt_targets, is_no_work = parse_ninja_output(result.stdout)
+    if generator == "make":
+        after = _build_dir_mtimes(build_dir)
+        rebuilt_targets = sorted(p for p, t in after.items() if before.get(p) != t)
+        is_no_work = not rebuilt_targets
+    else:
+        rebuilt_targets, is_no_work = parse_ninja_output(result.stdout)
 
     # 4. Verify expectations
     # If expect_no_work: verify no_work is True
@@ -374,6 +397,8 @@ _VERIFY_COMMAND_KEYS = {
 }
 _REBUILD_ENTRY_KEYS = {
     "description",
+    # The generators whose builds this step checks: ["ninja"] unless it says.
+    "generators",
     "touch",
     "write",
     "create",
@@ -1579,22 +1604,27 @@ def run_example(
             variant_build_dirs,
         )
 
-    # Run rebuild tests (only for the ninja generator)
-    # Rebuild tests rely on ninja's incremental build infrastructure
+    # Run rebuild tests with the generators that build incrementally
     rebuild_tests = config.get("rebuild", [])
-    if rebuild_tests and generator == "ninja":
+    if rebuild_tests and generator in ("ninja", "make"):
         skip_config = config.get("skip", {})
         # Check if rebuild tests should be skipped on Windows
         if sys.platform == "win32" and skip_config.get("rebuild_on_windows"):
             pass  # Skip rebuild tests on Windows
         else:
             # Make sure ninja is available for rebuild tests
-            if _find_ninja() is None:
+            if generator == "ninja" and _find_ninja() is None:
                 pytest.skip("ninja not available for rebuild tests")
 
             for rebuild_config in rebuild_tests:
+                if generator not in rebuild_config.get("generators", ["ninja"]):
+                    continue
                 run_rebuild_test(
-                    work_dir, build_dir, rebuild_config, toolchain=toolchain
+                    work_dir,
+                    build_dir,
+                    rebuild_config,
+                    toolchain=toolchain,
+                    generator=generator,
                 )
 
 

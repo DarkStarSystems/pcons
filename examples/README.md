@@ -42,7 +42,19 @@ commands = [
 [skip]
 platforms = ["windows"]  # Skip on these platforms
 requires = ["gcc"]       # Skip if these tools aren't available
+
+# Optional: incremental builds, run in order after the first build
+[[rebuild]]
+description = "Touching the header recompiles what includes it"
+touch = "include/util.h"                 # or write=, create=, remove=
+expect_rebuild = ["obj.app/src/*.c.o"]   # build-dir paths; globs allowed
+generators = ["ninja", "make"]           # default ["ninja"]
 ```
+
+Under ninja a step's expectations match the steps ninja reports; under make,
+the files under the build directory that changed. A step that holds for make
+too says so with `generators`; one that relies on ninja alone, such as
+`restat` sparing what an unchanged output feeds, leaves it out.
 
 ## Running Examples
 

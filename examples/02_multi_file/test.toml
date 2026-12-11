@@ -28,3 +28,21 @@ commands = [
 
 [skip]
 # Works on all platforms with a C compiler
+
+[[rebuild]]
+description = "Nothing changed"
+generators = ["ninja", "make"]
+expect_no_work = true
+
+[[rebuild]]
+# With MSVC this is the /showIncludes output, which ninja keeps itself and
+# make reads from a depfile pcons writes for it.
+description = "Touching the shared header recompiles both sources"
+generators = ["ninja", "make"]
+touch = "include/math_ops.h"
+expect_rebuild = ["obj.calculator/src/main.c.o", "obj.calculator/src/math_ops.c.o"]
+
+[[rebuild]]
+description = "And then there's nothing left to do"
+generators = ["ninja", "make"]
+expect_no_work = true
